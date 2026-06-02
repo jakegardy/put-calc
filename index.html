@@ -1,0 +1,444 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>PutCalc</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,600;12..96,800&family=IBM+Plex+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+  :root{
+    --bg:#0a0b0e;--panel:#13151b;--line:#272b34;--ink:#e8eaf0;--dim:#878d9b;--faint:#5a606e;
+    --green:#5fd29a;--red:#e8635e;--amber:#ffd11a;--blue:#6aa6e8;
+    --mono:'IBM Plex Mono',ui-monospace,monospace;--disp:'Bricolage Grotesque',system-ui,sans-serif;
+  }
+  *{box-sizing:border-box} html,body{margin:0}
+  body{background:var(--bg);color:var(--ink);font-family:var(--mono);font-size:14px;line-height:1.45;padding:22px 22px 130px;-webkit-font-smoothing:antialiased}
+  .wrap{max-width:1280px;margin:0 auto}
+  .num{font-variant-numeric:tabular-nums}
+  .label{font-size:10px;letter-spacing:.15em;text-transform:uppercase;color:var(--dim)}
+  h1{font-family:var(--disp);font-weight:800;font-size:24px;margin:0 0 2px}
+  h1 b{color:var(--amber)}
+  .sub{font-size:11px;color:var(--faint)}
+
+  .head{margin-bottom:18px}
+
+  .grid{display:grid;grid-template-columns:276px minmax(360px,1fr) 396px;gap:16px;align-items:start}
+  @media(max-width:1080px){.grid{grid-template-columns:1fr 1fr}.col-out{grid-column:1 / -1}}
+  @media(max-width:720px){.grid{grid-template-columns:1fr}}
+  .col{display:flex;flex-direction:column}
+
+  .card{border:1px solid var(--line);background:var(--panel);border-radius:12px;padding:15px;margin-bottom:14px}
+  .card h2{font-size:10px;letter-spacing:.18em;text-transform:uppercase;color:var(--dim);margin:0 0 12px}
+  .seg{display:flex;gap:5px;background:var(--bg);border:1px solid var(--line);border-radius:9px;padding:5px;margin-bottom:10px}
+  .seg button{flex:1;font-family:var(--mono);font-size:13px;color:var(--dim);background:transparent;border:none;border-radius:6px;padding:9px;cursor:pointer;font-weight:600}
+  .seg button.on{color:#0a0b0e;background:var(--amber)}
+  .nakedrow{display:flex;align-items:center;gap:9px;padding:8px 10px;border:1px solid var(--line);border-radius:9px;background:var(--bg);cursor:pointer;margin-bottom:13px}
+  .nakedrow input{width:17px;height:17px;accent-color:var(--amber);flex:none}
+  .nakedrow .t{font-size:12px;color:var(--dim)}
+  .nakedrow.on{border-color:rgba(255,209,26,.5);background:rgba(255,209,26,.07)}
+  .nakedrow.on .t{color:var(--amber)}
+
+  .row{display:flex;flex-wrap:wrap;gap:10px 12px;margin-top:10px}
+  .f{display:flex;flex-direction:column;gap:5px;flex:1;min-width:96px}
+  .f input{font-family:var(--mono);font-size:15px;background:var(--bg);border:1px solid var(--line);color:var(--ink);border-radius:8px;padding:9px 10px;width:100%}
+  .f input:focus{outline:none;border-color:var(--amber)}
+  .f.off{opacity:.32;pointer-events:none}
+  .f.accent input{border-color:rgba(106,166,232,.55)}
+
+  .dhelp{margin-top:12px;padding-top:11px;border-top:1px solid var(--line);font-size:11px;line-height:1.6;color:var(--dim)}
+  .dhelp b{color:var(--ink)}
+  .dhelp .k{color:var(--blue)}
+
+  .diagram{background:#0e1116;border-radius:12px;padding:14px 12px 10px;margin-bottom:14px;border:1px solid var(--line)}
+  .diagram .dh{font-family:var(--disp);font-weight:800;color:var(--ink);font-size:13px;margin:0 0 2px;padding-left:2px}
+  .diagram .dsub{font-size:10px;color:var(--faint);margin:0 0 8px;padding-left:2px}
+  svg{width:100%;height:auto;display:block}
+  .frame{fill:none;stroke:#272b34;stroke-width:1}
+  .rung{stroke:#4a5160;stroke-width:1;stroke-dasharray:4 3}
+  .rung.be{stroke:var(--amber);stroke-width:1.6;stroke-dasharray:none}
+  .rung.cur{stroke:var(--blue);stroke-width:1.6;stroke-dasharray:none}
+  .ptick{font-family:var(--mono);font-size:8.5px;fill:#6b7280}
+  .gtick{stroke:#3a4150;stroke-width:1}
+  .zlab{font-family:var(--mono);font-size:9.5px;font-weight:600}
+  .rlab{font-family:var(--mono);font-size:9.5px;font-weight:600}
+  .hl{filter:drop-shadow(0 0 5px rgba(255,209,26,.95));stroke:var(--amber) !important;stroke-width:3 !important}
+
+  .heroes{display:flex;gap:10px;margin-bottom:10px}
+  .hero{flex:1;border:1px solid var(--line);background:var(--panel);border-radius:12px;padding:13px;border-top:3px solid var(--amber);cursor:pointer}
+  .hero.danger{border-top-color:var(--red)}
+  .hero .big{font-family:var(--disp);font-weight:800;font-size:25px;line-height:1.05;color:var(--amber);margin-top:6px}
+  .hero.danger .big{color:var(--red)}
+
+  /* dual-purpose context note (worst-case in spread, danger in naked) */
+  .note{font-size:11px;line-height:1.55;color:var(--dim);background:var(--panel);border:1px solid var(--line);border-left:3px solid var(--amber);border-radius:8px;padding:11px 13px;margin-bottom:14px}
+  .note b{color:var(--ink)}
+  .note.naked{background:rgba(255,209,26,.07);border-color:rgba(255,209,26,.42);border-left-color:var(--amber);color:#e7cb56}
+  .note.naked b{color:#ffe480}
+
+  /* edge test */
+  .bbintro{font-size:11.5px;line-height:1.55;color:var(--dim);margin-bottom:13px}
+  .bbintro b{color:var(--ink)}
+  .bbrow{margin-bottom:11px}
+  .bbhead{display:flex;justify-content:space-between;align-items:baseline;margin-bottom:5px}
+  .bbhead .k{font-size:10px;letter-spacing:.13em;text-transform:uppercase;color:var(--dim)}
+  .bbhead .vv{font-size:12px;font-weight:600;font-variant-numeric:tabular-nums}
+  .bbtrack{position:relative;height:14px;background:var(--bg);border:1px solid var(--line);border-radius:7px;overflow:hidden}
+  .bbfill{height:100%;border-radius:6px 0 0 6px;transition:width .22s ease}
+  .bbfill.aff{background:var(--amber);opacity:.5}
+  .bbfill.good{background:var(--green)}
+  .bbfill.over{background:var(--red)}
+  .bbthresh{position:absolute;top:-3px;bottom:-3px;width:2px;background:var(--amber);box-shadow:0 0 5px rgba(255,209,26,.9);z-index:2}
+  .bbthresh::after{content:'breakeven';position:absolute;top:-13px;left:50%;transform:translateX(-50%);font-size:8px;letter-spacing:.08em;color:var(--amber);white-space:nowrap}
+  .bbmsg{font-size:11.5px;line-height:1.55;color:var(--dim);margin-top:11px;border-top:1px solid rgba(255,255,255,.05);padding-top:10px}
+  .bbmsg.bare{border-top:none;margin-top:0;padding-top:0}
+  .bbmsg b{color:var(--ink)}
+  .bbActive.hidden{display:none}
+  .vk-good{color:var(--green)} .vk-over{color:var(--red)} .vk-aff{color:var(--amber)}
+
+  .card.metrics .m{display:flex;justify-content:space-between;padding:10px 4px;border-bottom:1px solid rgba(255,255,255,.04);cursor:pointer;border-radius:6px}
+  .card.metrics .m.hidden{display:none}
+  .card.metrics .m:hover{background:rgba(255,209,26,.05)}
+  .m .v{font-weight:600}
+  .v.green{color:var(--green)} .v.red{color:var(--red)} .v.amber{color:var(--amber)} .v.blue{color:var(--blue)}
+  .taphint{font-size:10px;color:var(--faint);text-align:center;margin:2px 0 14px}
+
+  .drops .dr{display:flex;justify-content:space-between;align-items:baseline;gap:10px;padding:7px 2px;border-bottom:1px solid rgba(255,255,255,.04);font-size:12.5px}
+  .drops .dr:last-child{border-bottom:none}
+  .drops .dl{color:var(--dim)}
+  .drops .dl b{color:var(--ink)}
+  .drops .dl em{color:var(--faint);font-style:normal;font-size:11px}
+  .drops .dv{font-weight:600;white-space:nowrap}
+  .drops .dv.red{color:var(--red)} .drops .dv.green{color:var(--green)}
+  .drops .dsub2{font-size:10.5px;color:var(--faint);margin:-4px 0 9px}
+
+  .verdict{border:1px solid var(--line);border-radius:12px;padding:13px;font-size:12.5px;line-height:1.6;background:var(--panel)}
+  .verdict.ok{border-color:rgba(95,210,154,.35);background:rgba(95,210,154,.05)}
+  .verdict.warn{border-color:rgba(255,209,26,.35);background:rgba(255,209,26,.05)}
+  .verdict.bad{border-color:rgba(232,99,94,.35);background:rgba(232,99,94,.05)}
+  .verdict b{color:var(--ink)}
+
+  .drawer{position:fixed;left:0;right:0;bottom:0;background:#10131a;border-top:2px solid var(--amber);padding:14px 18px calc(14px + env(safe-area-inset-bottom));transform:translateY(110%);transition:transform .22s ease;z-index:50;box-shadow:0 -10px 30px rgba(0,0,0,.5)}
+  .drawer.open{transform:translateY(0)}
+  .drawer .dt{font-family:var(--disp);font-weight:800;font-size:14px;color:var(--amber);margin:0 0 6px}
+  .drawer .db{font-size:13px;line-height:1.55;color:var(--ink);max-width:760px}
+  .drawer .x{position:absolute;top:10px;right:14px;color:var(--dim);font-size:20px;cursor:pointer;line-height:1}
+  .drawer .pin{font-size:10px;color:var(--faint);margin-top:8px}
+</style>
+</head>
+<body>
+<div class="wrap">
+
+  <header class="head">
+    <h1>PUT<b>·</b>CALC</h1>
+    <div class="sub">The decision math, the visual ladder, the edge test, and the drop scenarios &mdash; click any number to learn it.</div>
+  </header>
+
+  <div class="grid">
+
+    <!-- COLUMN A : INPUTS -->
+    <div class="col">
+      <div class="card">
+        <h2>The ticket</h2>
+        <div class="seg" id="inst">
+          <button data-m="5" class="on">MES &middot; $5/pt</button>
+          <button data-m="50">ES &middot; $50/pt</button>
+        </div>
+        <label class="nakedrow" id="nakedrow">
+          <input type="checkbox" id="nakedchk">
+          <span class="t">Naked &mdash; sell the put with <b>no long hedge</b> (uncapped downside)</span>
+        </label>
+        <div class="row">
+          <div class="f"><span class="label">Short put (sell)</span><input id="ks" type="number" value="7330"></div>
+          <div class="f" id="klWrap"><span class="label">Long put (buy)</span><input id="kl" type="number" value="7190"></div>
+        </div>
+        <div class="row">
+          <div class="f"><span class="label">Short price</span><input id="ps" type="number" step="0.1" value="13.8"></div>
+          <div class="f" id="plWrap"><span class="label">Long price</span><input id="pl" type="number" step="0.1" value="7.5"></div>
+        </div>
+        <div class="row">
+          <div class="f"><span class="label">Underlying now</span><input id="cur" type="number" value="7700"></div>
+          <div class="f accent"><span class="label">Short &Delta;</span><input id="dlt" type="number" step="0.005" value="0.045"></div>
+        </div>
+        <div class="dhelp">
+          Strikes and prices come from your alert or your own derived levels. <b>Short &Delta;</b> isn&rsquo;t on the alert &mdash; read it off the option chain: on IBKR, add the <b>Delta</b> greek column and take your short strike&rsquo;s put row, then enter it here.
+        </div>
+        <div class="row">
+          <div class="f"><span class="label">Account $</span><input id="acct" type="number" value="5000"></div>
+          <div class="f"><span class="label">Risk cap %</span><input id="risk" type="number" value="15"></div>
+          <div class="f"><span class="label">Trades/yr</span><input id="tpy" type="number" value="48"></div>
+        </div>
+      </div>
+    </div>
+
+    <!-- COLUMN B : CHART + DROPS -->
+    <div class="col">
+      <div class="diagram">
+        <div class="dh" id="dh">The payoff ladder</div>
+        <div class="dsub" id="dsub">Price runs vertically, like a chart &mdash; watch how far it must fall from <b>now</b> to reach your danger levels</div>
+        <svg id="svg" viewBox="0 0 480 330" preserveAspectRatio="xMidYMid meet"></svg>
+      </div>
+      <div class="card drops">
+        <h2 id="dropsTitle">If the S&amp;P falls from here</h2>
+        <div class="dsub2" id="dropsSub"></div>
+        <div id="dropsBody"></div>
+      </div>
+    </div>
+
+    <!-- COLUMN C : READOUT -->
+    <div class="col col-out">
+      <div class="heroes">
+        <div class="hero" id="hero1" data-explain="bewr">
+          <div class="label" id="hero1lab">Breakeven win rate</div>
+          <div class="big num" id="hero1val">&mdash;</div>
+        </div>
+        <div class="hero" id="hero2" data-explain="beloss">
+          <div class="label" id="hero2lab">Losses/yr to flat</div>
+          <div class="big num" id="hero2val">&mdash;</div>
+        </div>
+      </div>
+
+      <div class="note" id="note"></div>
+
+      <div class="card bb" id="breachWrap">
+        <h2>The edge test</h2>
+        <div class="bbActive" id="bbActive">
+          <div class="bbintro">The ticket&rsquo;s pricing already sets the breakeven breach rate (credit &divide; width). Your <b>short &Delta;</b> is an <b>independent</b> estimate of the real breach rate. Under the line = cushion; over = underdog held to expiry.</div>
+          <div class="bbrow">
+            <div class="bbhead"><span class="k">Breakeven &mdash; most you can afford</span><span class="vv vk-aff" id="bbAffVal">&mdash;</span></div>
+            <div class="bbtrack"><div class="bbfill aff" id="bbAff" style="width:0%"></div></div>
+          </div>
+          <div class="bbrow">
+            <div class="bbhead"><span class="k">Your estimate (short &Delta;)</span><span class="vv" id="bbEstVal">&mdash;</span></div>
+            <div class="bbtrack"><div class="bbfill good" id="bbEst" style="width:0%"></div><div class="bbthresh" id="bbThresh" style="left:0%"></div></div>
+          </div>
+        </div>
+        <div class="bbmsg" id="bbMsg"></div>
+      </div>
+
+      <div class="card metrics">
+        <h2>The numbers &mdash; click any to learn it</h2>
+        <div class="m" data-explain="credit"><span class="label">Max profit</span><span class="v green num" id="credit">&mdash;</span></div>
+        <div class="m" data-explain="maxloss"><span class="label" id="maxlossLab">Max loss</span><span class="v red num" id="maxloss">&mdash;</span></div>
+        <div class="m" id="rowWidth" data-explain="width"><span class="label" id="widthLab">Width</span><span class="v num" id="width">&mdash;</span></div>
+        <div class="m" data-explain="bepx"><span class="label">Breakeven price</span><span class="v amber num" id="be-px">&mdash;</span></div>
+        <div class="m" id="rowRR" data-explain="rr"><span class="label" id="rrLab">Loss : win</span><span class="v amber num" id="rr">&mdash;</span></div>
+        <div class="m" data-explain="delta"><span class="label" id="breachLab">Breach est. /yr</span><span class="v blue num" id="breach">&mdash;</span></div>
+        <div class="m" id="rowRisk1" data-explain="risk1"><span class="label" id="risk1Lab">Risk / contract</span><span class="v num" id="risk1">&mdash;</span></div>
+        <div class="m" id="rowNcon" data-explain="ncon"><span class="label">Contracts @ cap</span><span class="v amber num" id="ncon">&mdash;</span></div>
+        <div class="m" id="rowTot" data-explain="totrisk"><span class="label">Total risk @ size</span><span class="v num" id="totrisk">&mdash;</span></div>
+      </div>
+      <div class="taphint">click a number to see what it means &amp; where it sits on the ladder</div>
+
+      <div class="verdict" id="verdict"></div>
+    </div>
+
+  </div>
+</div>
+
+<div class="drawer" id="drawer">
+  <span class="x" id="drawerX">&times;</span>
+  <div class="dt" id="drawerT"></div>
+  <div class="db" id="drawerB"></div>
+  <div class="pin" id="drawerP"></div>
+</div>
+
+<script>
+(function(){
+  function $(id){return document.getElementById(id);}
+  var mult=5;
+  function money(n){if(!isFinite(n))return '\u221e';var a=Math.abs(n);return (n<0?'\u2212':'')+'$'+a.toLocaleString(undefined,{maximumFractionDigits:0});}
+  function naked(){return $('nakedchk').checked;}
+
+  function calc(){
+    var nk=naked();
+    var ks=+$('ks').value,kl=+$('kl').value,ps=+$('ps').value,pl=+$('pl').value;
+    var cur=+$('cur').value,dlt=Math.abs(+$('dlt').value),acct=+$('acct').value||0,riskCap=(+$('risk').value||15)/100,tpy=+$('tpy').value||48;
+    var creditPts=nk?ps:(ps-pl), credit=creditPts*mult;
+    var widthPts=nk?null:(ks-kl), width=nk?null:widthPts*mult;
+    var maxloss=nk?Infinity:width-credit;
+    var toZero=ks*mult-credit, notional=ks*mult;
+    var bePx=ks-creditPts;
+    var beWR=nk?null:(width>0?maxloss/width:0);
+    var beBreach=nk?null:(width>0?credit/width:0);
+    var rr=nk?null:(credit>0?maxloss/credit:0);
+    var risk1=nk?null:(acct>0?maxloss/acct:0);
+    var ncon=nk?null:(maxloss>0?Math.floor(acct*riskCap/maxloss):0);
+    var totrisk=nk?null:(acct>0?ncon*maxloss/acct:0);
+    var beLoss=nk?null:tpy*(1-beWR);
+    var breachYr=dlt*tpy;
+    return {nk,ks,kl,cur,dlt,mult,acct,credit,maxloss,width,widthPts,toZero,notional,bePx,beWR,beBreach,rr,risk1,ncon,totrisk,beLoss,breachYr,creditPts,tpy};
+  }
+
+  function drawLadder(c){
+    var W=480,H=330,plotL=48,plotR=348,top=18,bot=H-22,s='';
+    var hiP,loP;
+    if(c.nk){
+      var rng=Math.max(c.cur-c.ks,c.ks*0.04,60);
+      hiP=Math.max(c.ks,c.cur)+rng*0.15; loP=c.ks-rng*1.15;
+    } else {
+      hiP=Math.max(c.ks,c.cur); loP=Math.min(c.kl,c.cur);
+      var pad=(hiP-loP)*0.10||5; hiP+=pad; loP-=pad;
+    }
+    var Y=function(p){return top+(hiP-p)/(hiP-loP)*(bot-top);};
+    function band(y1,y2,fill,op){var a=Math.min(y1,y2),hgt=Math.abs(y2-y1);s+='<rect x="'+plotL+'" y="'+a+'" width="'+(plotR-plotL)+'" height="'+hgt+'" fill="'+fill+'" opacity="'+op+'"/>';}
+    function rung(p,cls,id){var y=Y(p);s+='<line id="'+id+'" class="'+cls+'" x1="'+plotL+'" y1="'+y+'" x2="'+plotR+'" y2="'+y+'"/>';return y;}
+    var yBE=Y(c.bePx), ySh=Y(c.ks);
+    band(top,yBE,'#5fd29a',0.10);
+    band(top,ySh,'#5fd29a',0.06);
+    band(yBE,bot,'#e8635e',0.10);
+    if(!c.nk){ band(Y(c.kl),bot,'#e8635e',0.12); }
+    s+='<rect class="frame" x="'+plotL+'" y="'+top+'" width="'+(plotR-plotL)+'" height="'+(bot-top)+'"/>';
+    for(var i=0;i<=4;i++){var pp=loP+(hiP-loP)*i/4;var yy=Y(pp);s+='<text class="ptick" x="'+(plotL-5)+'" y="'+(yy+3)+'" text-anchor="end">'+Math.round(pp)+'</text>';s+='<line class="gtick" x1="'+plotL+'" y1="'+yy+'" x2="'+(plotL+4)+'" y2="'+yy+'"/>';}
+    s+='<text class="zlab" x="'+(plotL+8)+'" y="'+(top+15)+'" fill="#5fd29a">+'+Math.round(c.credit)+'  keep credit (finish above short)</text>';
+    if(c.nk){ s+='<text class="zlab" x="'+(plotL+8)+'" y="'+(bot-7)+'" fill="#e8635e">NO FLOOR \u2193 loss grows $'+c.mult+'/pt</text>'; }
+    else { s+='<text class="zlab" x="'+(plotL+8)+'" y="'+(bot-7)+'" fill="#e8635e">\u2212'+Math.round(c.maxloss)+' max loss (finish below long)</text>'; }
+    var R=[{p:c.cur,cls:'rung cur',id:'rungNow',lab:'now '+c.cur,col:'var(--blue)'},
+           {p:c.ks,cls:'rung',id:'rungShort',lab:'short '+c.ks,col:'#cfd4de'},
+           {p:c.bePx,cls:'rung be',id:'rungBE',lab:'BE '+c.bePx.toFixed(0),col:'var(--amber)'}];
+    if(!c.nk) R.push({p:c.kl,cls:'rung',id:'rungLong',lab:'long '+c.kl,col:'#cfd4de'});
+    R.forEach(function(r){ rung(r.p,r.cls,r.id); });
+    var L=R.map(function(r){return {y:Y(r.p),lab:r.lab,col:r.col};}).sort(function(a,b){return a.y-b.y;});
+    var gap=13; for(var j=1;j<L.length;j++){ if(L[j].y-L[j-1].y<gap) L[j].y=L[j-1].y+gap; }
+    L.forEach(function(l){ s+='<text class="rlab" x="'+(plotR+7)+'" y="'+(l.y+3)+'" fill="'+l.col+'">'+l.lab+'</text>'; });
+    $('svg').innerHTML=s;
+  }
+
+  var EX={
+    bewr:["Breakeven win rate","The share of trades you must win to break even IF every loss is the full max loss, held to expiry with no management \u2014 the worst case. The formula is breakeven = R/(R+1), where R is the loss-to-win ratio. At a 2:1 realized loss that's 67%; at the full 21:1 max loss it's ~95%. A gap can deliver the full loss regardless of intent.","the green/red split at the BE rung"],
+    beloss:["Losses per year to flat","How many full max-loss trades zero out a year of wins \u2014 the worst-case loss budget (= trades/yr \u00d7 (1 \u2212 breakeven)). Losses closed before max are smaller, so realized capacity is higher than this. It is the worst-case figure.","your budget next to the breach estimate"],
+    credit:["Max profit","The net credit collected (short price minus long price, \u00d7 multiplier). The most you can make; kept in full if price finishes above the short strike. The green zone above the short rung.","the green zone above the short rung"],
+    maxloss:["Max loss","Spread: width minus credit, capped by the long put no matter how far it gaps. Naked: no floor \u2014 the loss grows every point below the strike, reaching the full notional only at $0. This is the worst case; a loss closed early realizes less. A gap can deliver the full figure before you can act.","the red zone below the long rung \u2014 or floorless below (naked)"],
+    width:["Width","Distance between strikes \u00d7 multiplier. Max profit + max loss = width.","the span between the long and short rungs"],
+    bepx:["Breakeven price","The underlying level where the trade flips from profit to loss: short strike minus credit per contract. Above it the position is green, below it red.","the amber BE rung"],
+    rr:["Loss : win","How many wins one full max loss erases. The higher it is, the higher the breakeven win rate (= R/(R+1)). Naked: undefined \u2014 the loss has no cap.","green profit zone vs red loss zone"],
+    delta:["Breach estimate (the edge test)","The short strike's delta \u2248 the chance it's breached by expiry \u2014 your one INDEPENDENT read on the real odds. Note credit \u00f7 width = the breakeven breach rate (1 \u2212 win rate) the ticket already implies; deriving delta from the ticket would just hand that number back. So you read the live delta off the chain instead and test it against that line: under it = cushion, over it = underdog held to expiry. \u00d7 trades/yr gives the annual count. A breach is where price goes ITM, not automatically a max loss.","the gap between the now rung and the short rung"],
+    risk1:["Risk per contract","Max loss as a % of the account, one contract \u2014 worst case. Naked: no fixed max loss, so not defined.","the red zone vs your account"],
+    ncon:["Contracts at cap","Contracts that keep worst-case loss inside the risk cap = floor(account \u00d7 cap% \u00f7 max loss). Naked: no fixed cap to size against.","scales the figures to your account"],
+    totrisk:["Total risk at size","If every contract took its full max loss the same week, the share of account lost. Worst case. Naked: unbounded.","all contracts at the floor at once"]
+  };
+  function openDrawer(key,c){
+    var e=EX[key]; if(!e) return;
+    $('drawerT').textContent=e[0]; $('drawerB').textContent=e[1];
+    $('drawerP').textContent='\u25b8 on the ladder: '+e[2];
+    $('drawer').classList.add('open');
+    ['rungNow','rungShort','rungBE','rungLong'].forEach(function(id){var el=$(id);if(el)el.classList.remove('hl');});
+    var map={bepx:['rungBE'],delta:['rungNow','rungShort'],maxloss:['rungLong'],bewr:['rungBE'],credit:['rungShort'],width:['rungShort','rungLong'],rr:['rungShort','rungLong']};
+    (map[key]||[]).forEach(function(id){var el=$(id);if(el)el.classList.add('hl');});
+  }
+
+  function show(id,on){$(id).classList.toggle('hidden',!on);}
+
+  function buildDrops(c){
+    var nk=c.nk;
+    var D=[[0.05,''],[0.10,'correction'],[0.20,'bear market'],[0.34,'COVID 2020'],[0.50,''],[0.57,'2008 GFC'],[1.00,'\u2192 $0']];
+    var html='';
+    D.forEach(function(d){
+      var L=c.cur*(1-d[0]);
+      var raw=c.credit-(c.ks-L)*c.mult, pl=Math.min(raw,c.credit);
+      if(!nk) pl=Math.max(pl,-c.maxloss);
+      html+='<div class="dr"><span class="dl"><b>\u2212'+(d[0]*100).toFixed(0)+'%</b>'+(d[1]?' <em>'+d[1]+'</em>':'')+' \u2192 '+Math.round(L)+'</span><span class="dv '+(pl<0?'red':'green')+'">'+money(pl)+'</span></div>';
+    });
+    $('dropsBody').innerHTML=html;
+    $('dropsTitle').textContent='If the S&P falls from '+c.cur;
+    $('dropsSub').textContent= nk ? ('P/L per contract \u2014 no floor; reaches the full '+money(c.notional)+' notional only at $0') : ('P/L per contract \u2014 caps at the '+money(c.maxloss)+' max loss past the long strike');
+  }
+
+  function buildBreach(c){
+    var msg=$('bbMsg');
+    if(c.nk){
+      show('bbActive',false);
+      msg.className='bbmsg bare';
+      msg.innerHTML='<b>Not applicable for naked.</b> With no long leg there\u2019s no width, so no credit\u00f7width breakeven rate to test against. The downside is uncapped \u2014 size this by the cash behind the position, not by an edge line.';
+      return;
+    }
+    show('bbActive',true);
+    msg.className='bbmsg';
+    var aff=c.beBreach, est=c.dlt;
+    var smax=Math.max(aff,est,0.02)*1.7;
+    var affPct=Math.min(aff/smax,1)*100, estPct=Math.min(est/smax,1)*100;
+    $('bbAff').style.width=affPct+'%';
+    $('bbEst').style.width=estPct+'%';
+    $('bbEst').className='bbfill '+(est<=aff?'good':'over');
+    $('bbThresh').style.left=affPct+'%';
+    $('bbAffVal').textContent=(aff*100).toFixed(1)+'% / expiry  (~'+c.beLoss.toFixed(1)+'/yr)';
+    var ev=$('bbEstVal');
+    ev.textContent=(est*100).toFixed(1)+'% / expiry  (~'+c.breachYr.toFixed(1)+'/yr)';
+    ev.className='vv '+(est<=aff?'vk-good':'vk-over');
+    var m;
+    if(est>aff) m='<b>Over the line \u2014 underdog.</b> Your breach estimate exceeds the breakeven rate, so the credit doesn\u2019t cover how often you expect to be breached if held to expiry.';
+    else if(est>=aff*0.9) m='<b>On the line \u2014 roughly fair.</b> Your estimate sits about where the breakeven rate is; held to expiry it\u2019s close to a coin flip and the edge is thin. Read the live chain delta to see which side it lands on.';
+    else m='<b>Under the line \u2014 cushion.</b> Your breach estimate is below the rate the credit needs to break even, so held to expiry the odds are in your favor.';
+    msg.innerHTML=m;
+  }
+
+  function render(){
+    var c=calc(), nk=c.nk;
+    $('nakedrow').classList.toggle('on',nk);
+    $('klWrap').classList.toggle('off',nk);
+    $('plWrap').classList.toggle('off',nk);
+    $('dh').textContent = nk ? 'The payoff ladder \u2014 NAKED (no floor)' : 'The payoff ladder';
+    $('dsub').innerHTML = nk ? 'Price vertical, like a chart \u2014 below the strike the loss has no floor' : 'Price runs vertically, like a chart \u2014 watch how far it must fall from <b>now</b> to reach your danger levels';
+
+    var note=$('note'); note.classList.toggle('naked',nk);
+    if(nk) note.innerHTML='<b>NAKED \u2014 no floor, sold on margin.</b> The broker holds only a fraction (SPAN) of the ~'+money(c.notional)+' notional \u2014 so this account can <i>sell</i> it but can\u2019t <i>afford</i> the assignment. Below the strike the loss grows $'+c.mult+'/point with nothing to stop it, and the margin requirement balloons as it moves against you \u2014 a drawdown can force-liquidate at the bottom, before any recovery. What caps it: cash-securing the full notional, or a long-put hedge. A stop does not stop a gap.';
+    else note.innerHTML='Both numbers above assume the <b>worst case</b> \u2014 every loss is the <b>full</b> max loss, held to expiry with no management. Losses closed early are smaller, so realized breakeven runs lower than these. A gap can still deliver the full max loss before you can act.';
+
+    drawLadder(c);
+    buildDrops(c);
+    buildBreach(c);
+
+    $('hero1').classList.remove('danger'); $('hero2').classList.remove('danger');
+    if(nk){
+      $('hero1lab').textContent='Breakeven price'; $('hero1val').textContent=c.bePx.toFixed(1);
+      $('hero2lab').textContent='Assigned notional / contract'; $('hero2val').textContent=money(c.notional);
+    } else {
+      $('hero1lab').textContent='Breakeven win rate'; $('hero1val').textContent=(c.beWR*100).toFixed(1)+'%';
+      $('hero2lab').textContent='Losses/yr to flat'; $('hero2val').textContent=c.beLoss.toFixed(1);
+    }
+
+    $('credit').textContent=money(c.credit);
+    $('be-px').textContent=c.bePx.toFixed(1);
+    $('breach').textContent='~'+c.breachYr.toFixed(1)+'/yr ('+(c.dlt*100).toFixed(0)+'\u0394)';
+
+    if(nk){
+      $('maxlossLab').textContent='Max loss'; $('maxloss').textContent='UNCAPPED';
+      show('rowWidth',true); $('widthLab').textContent='To $0 (worst case)'; $('width').textContent=money(c.toZero);
+      show('rowRR',true); $('rrLab').textContent='Loss / point'; $('rr').textContent='$'+c.mult+'/pt';
+      show('rowRisk1',true); $('risk1Lab').textContent='Margin'; $('risk1').textContent='SPAN (broker-set)';
+      show('rowNcon',false); show('rowTot',false);
+    } else {
+      $('maxlossLab').textContent='Max loss'; $('maxloss').textContent=money(c.maxloss);
+      show('rowWidth',true); $('widthLab').textContent='Width'; $('width').textContent=c.widthPts+'pt / '+money(c.width);
+      show('rowRR',true); $('rrLab').textContent='Loss : win'; $('rr').textContent=c.rr>0?c.rr.toFixed(1)+' : 1':'\u2014';
+      show('rowRisk1',true); $('risk1Lab').textContent='Risk / contract'; $('risk1').textContent=(c.risk1*100).toFixed(1)+'%';
+      show('rowNcon',true); $('ncon').textContent=c.ncon>=1?c.ncon:'0';
+      show('rowTot',true); $('totrisk').textContent=c.ncon>=1?(c.totrisk*100).toFixed(1)+'%':'\u2014';
+    }
+
+    var v=$('verdict');
+    if(nk){
+      v.className='verdict warn';
+      v.innerHTML='<b>No fixed max loss.</b> Breakeven and loss-budget don\u2019t apply \u2014 there\u2019s no cap to measure against. A breach assigns ~'+money(c.notional)+' of long exposure per contract; the loss runs $'+c.mult+'/point with no floor. What caps it: cash to fund the assignment, or a long-put hedge.';
+    } else {
+      var budget=c.beLoss, breach=c.breachYr, pctAcct=(c.maxloss/(c.acct||1)*100);
+      if(c.ncon<1){ v.className='verdict bad'; v.innerHTML='<b>One contract exceeds the cap.</b> Max loss '+money(c.maxloss)+' = '+pctAcct.toFixed(1)+'% of the account, above the '+$('risk').value+'% cap. Contracts that fit: 0.'; }
+      else if(breach>budget){ v.className='verdict bad'; v.innerHTML='<b>Your breach estimate exceeds the worst-case budget.</b> Worst-case loss budget: ~'+budget.toFixed(1)+' full max losses/yr. Your estimated breaches: ~'+breach.toFixed(1)+'/yr. Breakeven win rate '+(c.beWR*100).toFixed(1)+'%. Held to max loss, expectancy is negative.'; }
+      else if(c.beWR>0.90){ v.className='verdict warn'; v.innerHTML='<b>Worst-case breakeven '+(c.beWR*100).toFixed(1)+'%.</b> Loss budget ~'+budget.toFixed(1)+' full max losses/yr vs ~'+breach.toFixed(1)+' estimated breaches/yr. Loss:win '+c.rr.toFixed(1)+':1 \u2014 one full loss erases ~'+Math.round(c.rr)+' wins.'; }
+      else { v.className='verdict ok'; v.innerHTML='<b>Budget covers your breach estimate.</b> Worst-case loss budget ~'+budget.toFixed(1)+' full max losses/yr vs ~'+breach.toFixed(1)+' estimated breaches/yr. '+c.ncon+' contract'+(c.ncon>1?'s':'')+' = '+(c.totrisk*100).toFixed(1)+'% of the account at full max loss. Breakeven win rate '+(c.beWR*100).toFixed(1)+'%.'; }
+    }
+  }
+
+  document.querySelectorAll('#inst button').forEach(function(b){
+    b.addEventListener('click',function(){document.querySelectorAll('#inst button').forEach(function(x){x.classList.remove('on');});b.classList.add('on');mult=+b.dataset.m;render();});
+  });
+  $('nakedchk').addEventListener('change',render);
+  ['ks','kl','ps','pl','cur','dlt','acct','risk','tpy'].forEach(function(id){$(id).addEventListener('input',render);});
+  document.querySelectorAll('[data-explain]').forEach(function(el){el.addEventListener('click',function(){openDrawer(el.dataset.explain,calc());});});
+  $('drawerX').addEventListener('click',function(){$('drawer').classList.remove('open');});
+  render();
+})();
+</script>
+</body>
+</html>
